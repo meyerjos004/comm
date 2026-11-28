@@ -8,7 +8,7 @@ const GROUPS = {
   partner: { label: "Partner", c: "#ece8e0" }, family: { label: "Family", c: "#6b9cf0" }, "close friend": { label: "Close friends", c: "#5bb48f" },
   friend: { label: "Friends", c: "#7fbfc4" }, work: { label: "Work", c: "#d3b36a" }, church: { label: "Church", c: "#a9b4c6" },
   school: { label: "School", c: "#c4a98a" }, business: { label: "Business", c: "#9fd0b4" }, service: { label: "Services", c: "#6e695f" },
-  other: { label: "Other", c: "#8d887e" }, unknown: { label: "Unknown", c: "#55524c" },
+  other: { label: "Other", c: "#8d887e" }, unknown: { label: "Light contact", c: "#55524c" },
 };
 const S = { people: [], byKey: {}, groups: [], meta: {}, answers: {}, filter: "all", q: "", hidden: new Set(), labels: true, chatLinks: false };
 
@@ -55,12 +55,13 @@ async function load() {
   S.meta = Object.fromEntries((m.data || []).map((r) => [r.k, r.v]));
 }
 const clean = (s) => String(s || "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+const gName = (g) => g.name || (() => { const n = (g.members || []).map((m, i) => S.byKey[m] ? nameOf(S.byKey[m]) : (g.member_names?.[i] || fmtNum(m))); return n.slice(0, 3).join(", ") + (n.length > 3 ? ` +${n.length - 3}` : ""); })();
 const nameOf = (x) => { const r = clean(x.real_name); if (r && !/^(not saved|unknown|null|none)/i.test(r)) return r; return clean(x.contact_name) || clean(x.phone_label) || fmtNum(x.key); };
 function fmtNum(k) { const d = String(k).replace(/\D/g, "").slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : k; }
 const initials = (n) => n.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
 const col = (x) => GROUPS[x.g]?.c || GROUPS.other.c;
 const dots = (n) => `<span class="dots" aria-label="closeness ${n || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= (n || 0) ? "f" : ""}"></i>`).join("")}</span>`;
-const ago = (d) => { if (!d) return "never"; const t = (Date.now() - new Date(d.replace(" ", "T"))) / 864e5; return t < 1 ? "today" : t < 2 ? "yesterday" : t < 45 ? Math.round(t) + " days ago" : t < 540 ? Math.round(t / 30) + " months ago" : (t / 365).toFixed(1) + " years ago"; };
+const ago = (d) => { if (!d) return "only in group chats"; const t = (Date.now() - new Date(d.replace(" ", "T"))) / 864e5; return t < 1 ? "today" : t < 2 ? "yesterday" : t < 45 ? Math.round(t) + " days ago" : t < 540 ? Math.round(t / 30) + " months ago" : (t / 365).toFixed(1) + " years ago"; };
 function findByName(n) {
   if (!n) return null; const q = n.toLowerCase().replace(/\(.*?\)/g, "").trim(); if (!q) return null;
   let hit = S.people.filter((x) => [x.real_name, x.contact_name, x.phone_label].some((v) => v && v.toLowerCase().replace(/\(.*?\)/g, "").trim() === q));
@@ -106,7 +107,7 @@ document.addEventListener("click", (e) => { const c = e.target.closest("[data-k]
 
 /* ---------- person panel ---------- */
 function openPerson(k) {
-  const x = S.byKey[k]; if (!x) return;
+  const x = S.byKey[k]; if (!x) return; window.__openedAt = Date.now();
   const rel = (x.related_to || []).map((r) => { const t = findByName(r.name); return t ? `<button data-k="${esc(t.key)}"><b>${esc(nameOf(t))}</b><span>${esc(r.how)}</span></button>` : `<div><b>${esc(r.name)}</b><span>${esc(r.how)}</span></div>`; }).join("");
   const grp = S.groups.filter((g) => (g.members || []).includes(k)).slice(0, 8);
   const qs = x.questions_for_josh || [];
@@ -124,8 +125,8 @@ function openPerson(k) {
   ${x.josh_style ? `<div class="sec"><h3>How you write to them</h3><p>${esc(x.josh_style)}</p></div>` : ""}
   ${x.their_style ? `<div class="sec"><h3>How they write</h3><p>${esc(x.their_style)}</p></div>` : ""}
   ${x.mockup_message ? `<div class="sec"><h3>A text in your voice</h3><div class="bubble-wrap"><div class="bubble">${esc(x.mockup_message)}</div><small>Written by Claude in your style. Never sent.</small></div></div>` : ""}
-  ${grp.length ? `<div class="sec"><h3>Group chats together</h3><div class="mem">${grp.map((g) => `<button data-g="${g.id}">${esc(g.name || g.member_names.slice(0, 3).join(", "))}</button>`).join("")}</div></div>` : ""}
-  <div class="sec"><h3>${qs.length ? "Questions for you" : "Correct me"}</h3>${qs.map((q) => `<p class="mut">${esc(q)}</p>`).join("")}
+  ${grp.length ? `<div class="sec"><h3>Group chats together</h3><div class="mem">${grp.map((g) => `<button data-g="${g.id}">${esc(gName(g))}</button>`).join("")}</div></div>` : ""}
+  <div class="sec"><h3>${qs.length ? "Questions for you" : "Correct me"}</h3>${qs.length ? `<ul class="qs">${qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
     <div class="qa"><input id="nameFix" placeholder="Their real name" value="${esc(S.answers[k]?.real_name || "")}" style="background:var(--bg2);border:1px solid var(--edge);border-radius:10px;padding:10px 12px">
     <textarea id="noteFix" placeholder="Anything I got wrong or should know">${esc(S.answers[k]?.note || "")}</textarea>
     <button class="btn ink" id="saveFix" data-key="${esc(k)}">Save</button></div></div>`;
@@ -133,7 +134,7 @@ function openPerson(k) {
   G.focus(k);
 }
 function closePanel() { $("#panel").classList.remove("on"); $("#panel").setAttribute("aria-hidden", "true"); $("#scrim").classList.remove("on"); G.focus(null); }
-$("#closePanel").onclick = closePanel; $("#scrim").onclick = closePanel;
+$("#closePanel").onclick = closePanel; $("#scrim").onclick = () => { if (Date.now() - (window.__openedAt || 0) > 450) closePanel(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("#saveFix"); if (!b) return;
@@ -152,7 +153,7 @@ function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add
 function renderGroups() {
   $("#groupList").innerHTML = `<div class="prose" style="padding:0 0 10px"><h2>Group chats</h2><p class="mut">${S.groups.length} group chats, newest first. Tap a name to open them.</p></div>` +
     S.groups.map((g) => `<div class="box" id="g${g.id}"><div class="gitem"><div class="gi"><svg viewBox="0 0 24 24"><path d="M4 6h16v9H9l-4 3v-3H4z"/></svg></div><div style="flex:1">
-    <h4>${esc(g.name || "Unnamed group")}</h4><div class="mut" style="font-size:14px">${(g.msgs || 0).toLocaleString()} texts · last ${esc(ago(g.last))}</div>
+    <h4>${esc(gName(g))}</h4>${g.name ? "" : `<div class="mut" style="font-size:12px">No group name</div>`}<div class="mut" style="font-size:14px">${(g.msgs || 0).toLocaleString()} texts · last ${esc(ago(g.last))}</div>
     <div class="mem">${(g.members || []).map((m, i) => { const p = S.byKey[m]; return `<button ${p ? `data-k="${esc(m)}"` : "disabled"}>${esc(p ? nameOf(p) : (g.member_names?.[i] || fmtNum(m)))}</button>`; }).join("")}</div></div></div></div>`).join("");
 }
 
@@ -161,7 +162,7 @@ function renderStyle() {
   const s = S.meta.style;
   if (!s) { $("#styleBox").innerHTML = `<div class="empty">Your writing profile is still being built.</div>`; return; }
   const by = S.people.filter((x) => x.josh_style).slice(0, 14);
-  $("#styleBox").innerHTML = `<h2>How you write</h2><p class="mut">Read from ${Number(S.meta.stats?.my_msgs || 0).toLocaleString()} of your own texts.</p>
+  $("#styleBox").innerHTML = `<h2>How you write</h2><p class="mut">Based on your most recent sent texts, and how you write to each person.</p>
   <div class="box"><p>${esc(s.summary)}</p></div>
   <h3>Your habits</h3>${(s.traits || []).map((t) => `<div class="box"><p><b>${esc(t.name)}</b></p><p class="mut">${esc(t.detail)}</p>${(t.examples || []).map((e) => `<span class="ex">${esc(e)}</span>`).join("")}</div>`).join("")}
   <h3>How you change by person</h3>${(s.by_relation || []).map((r) => `<div class="box"><p><b>${esc(r.who)}</b></p><p class="mut">${esc(r.how)}</p></div>`).join("")}
@@ -172,13 +173,13 @@ function renderStyle() {
 
 /* ---------- who is this ---------- */
 function renderWho() {
-  const list = S.people.filter((x) => x.msgs >= 25 && !x.answered && (!x.contact_name || !x.real_name || x.confidence === "low"));
+  const list = S.people.filter((x) => x.msgs >= 25 && !x.answered && x.g !== "service" && (!x.contact_name || (x.contact_name.trim().length <= 2 && !x.relation)));
   $("#whoCount").hidden = !list.length; $("#whoCount").textContent = list.length;
-  $("#whoBox").innerHTML = `<h2>Who is this?</h2><p class="mut">People you have real history with that I couldn't name for sure. Type who they are and I'll update everything.</p>` +
+  $("#whoBox").innerHTML = `<h2>Who is this?</h2><p class="mut">People you have real history with (25+ texts) who aren't saved in your contacts by name. Type who they are and I'll update everything. Anyone else: open their profile and use "Correct me".</p>` +
     (list.length ? list.map((x) => `<div class="box"><div class="who"><div><b>${esc(x.contact_name || fmtNum(x.key))}</b> <span class="mut">· ${x.msgs.toLocaleString()} texts · ${esc(ago(x.last))}</span>
     ${x.real_name ? `<div class="mut" style="font-size:14px">My guess: ${esc(x.real_name)}${x.relation ? ", " + esc(x.relation) : ""}</div>` : x.relation ? `<div class="mut" style="font-size:14px">My guess: ${esc(x.relation)}</div>` : ""}</div>
     <button class="chip" data-k="${esc(x.key)}">Profile</button>
-    <input class="note" data-who="${esc(x.key)}" placeholder="Who is this? (name, and how you know them)"></div></div>`).join("") : `<div class="empty">Everyone's named. Nothing to answer right now.</div>`);
+    <input class="note" data-who="${esc(x.key)}" placeholder="Who is this? Name + how you know them"></div></div>`).join("") : `<div class="empty">Everyone's named. Nothing to answer right now.</div>`);
 }
 $("#whoBox").addEventListener("change", async (e) => {
   const i = e.target.closest("[data-who]"); if (!i || !i.value.trim()) return;
@@ -254,8 +255,9 @@ const G = (() => {
     if (!nodes.length || !W) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     nodes.forEach((n) => { if (n.x == null) return; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
     if (!isFinite(x0)) { T = { x: W / 2, y: H / 2, k: 1, init: 1 }; return; }
-    const pad = W < 700 ? 50 : 110, k = Math.min(2, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0)));
-    const to = { k, x: W / 2 - ((x0 + x1) / 2) * k, y: H / 2 - ((y0 + y1) / 2) * k, init: 1 };
+    const pad = W < 700 ? 34 : 110, top = W < 700 ? 64 : 120, bot = W < 700 ? 110 : 70;
+    const k = Math.min(2, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - top - bot) / Math.max(1, y1 - y0)));
+    const to = { k, x: W / 2 - ((x0 + x1) / 2) * k, y: top + (H - top - bot) / 2 - ((y0 + y1) / 2) * k, init: 1 };
     if (!animate || document.hidden) { T = to; draw(); return; }
     const from = { ...T }, t0 = performance.now(); cancelAnimationFrame(anim);
     const step = (t) => { const p = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - p, 3); T = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, k: from.k + (to.k - from.k) * e, init: 1 }; draw(); if (p < 1) anim = requestAnimationFrame(step); };
@@ -267,9 +269,9 @@ const G = (() => {
     cx.save(); cx.translate(T.x, T.y); cx.scale(T.k, T.k);
     const act = focused || hover, near = act ? nb(act) : null, q = S.q;
     if (!act && !q) { cx.textAlign = "center"; cx.textBaseline = "middle"; cx.font = `600 ${13 / Math.sqrt(T.k)}px Inter`;
-      sectors.forEach((s) => { if (s.g === "partner") return; const ns = nodes.filter((n) => n.p && n.p.g === s.g && n.x != null); if (!ns.length) return;
+      sectors.forEach((s) => { if (s.g === "partner") return; const ns = nodes.filter((n) => n.p && n.p.g === s.g && n.x != null); if (ns.length < 4) return;
         const mx = ns.reduce((a, n) => a + n.x, 0) / ns.length, my = ns.reduce((a, n) => a + n.y, 0) / ns.length, d = Math.hypot(mx, my) || 1, far = d + 120;
-        cx.fillStyle = (GROUPS[s.g]?.c || "#8d887e") + "77"; cx.fillText(GROUPS[s.g].label.toUpperCase(), mx / d * far, my / d * far); }); }
+        cx.fillStyle = (GROUPS[s.g]?.c || "#8d887e") + "77"; const lbl = GROUPS[s.g].label.toUpperCase(), tw = cx.measureText(lbl).width / 2 + 10 / T.k; let lx = mx / d * far, ly = my / d * far; const x0 = -T.x / T.k + tw, x1 = (W - T.x) / T.k - tw; lx = Math.max(x0, Math.min(x1, lx)); cx.fillText(lbl, lx, ly); }); }
     links.forEach((l) => {
       if (!l.source.x && l.source.x !== 0) return;
       const on = near && near.has(l.source.id) && near.has(l.target.id) && (l.source.id === act || l.target.id === act);
@@ -341,6 +343,7 @@ const G = (() => {
     resize() { requestAnimationFrame(() => { resize(); }); },
     focus(id) { focused = id; draw(); }, refreshLabels() { nodes.forEach((n) => { if (n.p) n.name = nameOf(n.p); }); draw(); },
     highlightSearch() { draw(); },
+    screenOf(id) { const n = nodes.find((m) => m.id === id); const r = cv.getBoundingClientRect(); return n ? { x: r.left + T.x + n.x * T.k, y: r.top + T.y + n.y * T.k } : null; },
   };
 })();
 

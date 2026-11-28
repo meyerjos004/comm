@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <!-- KING_COMMCENTER v1 (Nov 28 2026): King's private communication center. Data lives in Supabase behind his access code. -->
@@ -32,12 +32,12 @@
   <header class="top">
     <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="5" fill="currentColor"/><circle cx="8" cy="11" r="3" fill="currentColor" opacity=".7"/><circle cx="32" cy="10" r="3" fill="currentColor" opacity=".7"/><circle cx="31" cy="31" r="3" fill="currentColor" opacity=".7"/><circle cx="9" cy="30" r="3" fill="currentColor" opacity=".7"/><path d="M20 20 8 11M20 20l12-10M20 20l11 11M20 20 9 30" stroke="currentColor" stroke-width="1.4" opacity=".45"/></svg><span>Comm Center</span></div>
     <nav class="tabs" id="tabs" role="tablist">
-      <button data-v="brain" class="on" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="6" r="1.8"/><circle cx="18.5" cy="18" r="1.8"/><circle cx="5.5" cy="18" r="1.8"/><path d="M12 12 5 6m7 6 7-6m-7 6 6.5 6M12 12l-6.5 6"/></svg><span>Brain</span></button>
-      <button data-v="people" role="tab"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6-.3 4.8 1.2 5.5 4.3"/></svg><span>People</span></button>
-      <button data-v="groups" role="tab"><svg viewBox="0 0 24 24"><path d="M4 6h16v9H9l-4 3v-3H4z"/></svg><span>Chats</span></button>
-      <button data-v="style" role="tab"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M13 7l3 3"/></svg><span>Your voice</span></button>
-      <button data-v="who" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17" r=".6"/></svg><span>Who is this?</span><b id="whoCount" class="pill-n" hidden></b></button>
-      <button data-v="sources" role="tab"><svg viewBox="0 0 24 24"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg><span>Sources</span></button>
+      <button data-v="brain" class="on" role="tab" aria-label="Brain"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="6" r="1.8"/><circle cx="18.5" cy="18" r="1.8"/><circle cx="5.5" cy="18" r="1.8"/><path d="M12 12 5 6m7 6 7-6m-7 6 6.5 6M12 12l-6.5 6"/></svg><span>Brain</span></button>
+      <button data-v="people" role="tab" aria-label="People"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6-.3 4.8 1.2 5.5 4.3"/></svg><span>People</span></button>
+      <button data-v="groups" role="tab" aria-label="Chats"><svg viewBox="0 0 24 24"><path d="M4 6h16v9H9l-4 3v-3H4z"/></svg><span>Chats</span></button>
+      <button data-v="style" role="tab" aria-label="Your voice"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M13 7l3 3"/></svg><span>Your voice</span></button>
+      <button data-v="who" role="tab" aria-label="Who is this"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17" r=".6"/></svg><span>Who is this?</span><b id="whoCount" class="pill-n" hidden></b></button>
+      <button data-v="sources" role="tab" aria-label="Sources"><svg viewBox="0 0 24 24"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg><span>Sources</span></button>
     </nav>
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="q" placeholder="Search people" aria-label="Search people" autocomplete="off"></div>
   </header>
@@ -79,6 +79,6 @@
 <script src="https://cdn.jsdelivr.net/npm/d3-quadtree@3/dist/d3-quadtree.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/d3-timer@3/dist/d3-timer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/d3-force@3/dist/d3-force.min.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

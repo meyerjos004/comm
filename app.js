@@ -54,7 +54,8 @@ async function load() {
   S.groups = (g.data || []).map((r) => ({ id: r.id, ...r.data })).sort((a, b) => (b.last || "").localeCompare(a.last || ""));
   S.meta = Object.fromEntries((m.data || []).map((r) => [r.k, r.v]));
 }
-const nameOf = (x) => x.real_name || x.contact_name || x.phone_label || fmtNum(x.key);
+const clean = (s) => String(s || "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+const nameOf = (x) => { const r = clean(x.real_name); if (r && !/^(not saved|unknown|null|none)/i.test(r)) return r; return clean(x.contact_name) || clean(x.phone_label) || fmtNum(x.key); };
 function fmtNum(k) { const d = String(k).replace(/\D/g, "").slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : k; }
 const initials = (n) => n.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
 const col = (x) => GROUPS[x.g]?.c || GROUPS.other.c;
@@ -207,12 +208,21 @@ document.addEventListener("click", async (e) => { if (!e.target.closest("#signOu
 
 /* ---------- brain graph ---------- */
 const G = (() => {
-  const cv = $("#graph"), cx = cv.getContext("2d"); let W = 0, H = 0, dpr = 1, nodes = [], links = [], byId = {}, sim = null, T = { x: 0, y: 0, k: 1 };
-  let focused = null, hover = null, drag = null, pts = new Map(), moved = false, startPinch = null, anim = 0;
+  const cv = $("#graph"), cx = cv.getContext("2d"); let W = 0, H = 0, dpr = 1, nodes = [], sectors = [], links = [], byId = {}, sim = null, T = { x: 0, y: 0, k: 1 };
+  let focused = null, hover = null, drag = null, pts = new Map(), moved = false, startPinch = null, anim = 0, touched = false, ticks = 0;
   function build() {
     const me = { id: "me", name: "You", r: 16, c: "#ece8e0", fx: 0, fy: 0, me: true };
     const ppl = S.people.filter((x) => !S.hidden.has(x.g) && (x.profile || x.msgs >= 25));
-    nodes = [me, ...ppl.map((x) => ({ id: x.key, p: x, name: nameOf(x), r: 5 + Math.min(13, Math.log10(x.msgs + 1) * 3.4), c: col(x) }))];
+    const order = ["partner", "family", "close friend", "friend", "school", "church", "work", "business", "service", "other", "unknown"];
+    const gs = order.filter((g) => g !== "partner" && ppl.some((x) => x.g === g)), cnt = Object.fromEntries(gs.map((g) => [g, Math.max(3, ppl.filter((x) => x.g === g).length)]));
+    const tot = gs.reduce((a, g) => a + cnt[g], 0); let acc = -Math.PI / 2; const ang = { partner: -Math.PI / 2 }, span = {};
+    gs.forEach((g) => { const w = (cnt[g] / tot) * Math.PI * 2; ang[g] = acc + w / 2; span[g] = w * 0.8; acc += w; });
+    const idxIn = {}, seenIn = {}; ppl.forEach((x) => { seenIn[x.g] = (seenIn[x.g] || 0); idxIn[x.key] = seenIn[x.g]++; });
+    sectors = gs.map((g) => ({ g, a: ang[g] }));
+    const rank = Object.fromEntries(ppl.slice().sort((a, b) => b.msgs - a.msgs).map((x, i) => [x.key, i]));
+    nodes = [me, ...ppl.map((x) => { const R = x.g === "partner" ? 70 : 170 + (5 - (x.closeness || 2)) * 55 + (x.profile ? 0 : 70);
+      const n = seenIn[x.g] || 1, a = ang[x.g] + (span[x.g] ? ((idxIn[x.key] + 0.5) / n - 0.5) * span[x.g] : 0);
+      return { id: x.key, p: x, name: nameOf(x), rank: rank[x.key], r: 4.5 + Math.min(9, Math.log10(x.msgs + 1) * 2.3), c: col(x), tx: Math.cos(a) * R, ty: Math.sin(a) * R }; })];
     byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
     links = ppl.map((x) => ({ source: "me", target: x.key, kind: "me", w: x.closeness || 2 }));
     const seen = new Set();
@@ -225,11 +235,12 @@ const G = (() => {
     if (sim) sim.stop();
     if (window.d3?.forceSimulation) {
       sim = d3.forceSimulation(nodes)
-        .force("link", d3.forceLink(links).id((d) => d.id).distance((l) => l.kind === "me" ? 150 - (l.w || 2) * 16 : l.kind === "rel" ? 60 : 110).strength((l) => l.kind === "me" ? 0.25 : l.kind === "rel" ? 0.6 : 0.05))
-        .force("charge", d3.forceManyBody().strength((d) => d.me ? -500 : -150))
-        .force("collide", d3.forceCollide((d) => d.r + 10))
-        .force("x", d3.forceX(0).strength(0.02)).force("y", d3.forceY(0).strength(0.02))
-        .alphaDecay(0.03).on("tick", draw);
+        .force("link", d3.forceLink(links).id((d) => d.id).distance((l) => l.kind === "rel" ? 70 : 140).strength((l) => l.kind === "me" ? 0 : l.kind === "rel" ? 0.03 : 0.004))
+        .force("charge", d3.forceManyBody().strength((d) => d.me ? -300 : -90))
+        .force("collide", d3.forceCollide((d) => d.r + 16))
+        .force("x", d3.forceX((d) => d.tx || 0).strength(0.3)).force("y", d3.forceY((d) => d.ty || 0).strength(0.3))
+        .alphaDecay(0.03).stop();
+      sim.tick(320); sim.on("tick", draw); if (W) fit(false);
     } else {
       nodes.forEach((n, i) => { if (n.me) return; const a = i * 2.39996, d = 60 + 18 * Math.sqrt(i); n.x = Math.cos(a) * d; n.y = Math.sin(a) * d; });
       const idx = Object.fromEntries(nodes.map((n) => [n.id, n])); links.forEach((l) => { l.source = idx[l.source]; l.target = idx[l.target]; }); draw();
@@ -243,9 +254,9 @@ const G = (() => {
     if (!nodes.length || !W) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     nodes.forEach((n) => { if (n.x == null) return; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
     if (!isFinite(x0)) { T = { x: W / 2, y: H / 2, k: 1, init: 1 }; return; }
-    const pad = W < 700 ? 40 : 90, k = Math.min(2, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0)));
+    const pad = W < 700 ? 50 : 110, k = Math.min(2, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0)));
     const to = { k, x: W / 2 - ((x0 + x1) / 2) * k, y: H / 2 - ((y0 + y1) / 2) * k, init: 1 };
-    if (!animate) { T = to; draw(); return; }
+    if (!animate || document.hidden) { T = to; draw(); return; }
     const from = { ...T }, t0 = performance.now(); cancelAnimationFrame(anim);
     const step = (t) => { const p = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - p, 3); T = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, k: from.k + (to.k - from.k) * e, init: 1 }; draw(); if (p < 1) anim = requestAnimationFrame(step); };
     anim = requestAnimationFrame(step);
@@ -255,10 +266,14 @@ const G = (() => {
     if (!W) return; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
     cx.save(); cx.translate(T.x, T.y); cx.scale(T.k, T.k);
     const act = focused || hover, near = act ? nb(act) : null, q = S.q;
+    if (!act && !q) { cx.textAlign = "center"; cx.textBaseline = "middle"; cx.font = `600 ${13 / Math.sqrt(T.k)}px Inter`;
+      sectors.forEach((s) => { if (s.g === "partner") return; const ns = nodes.filter((n) => n.p && n.p.g === s.g && n.x != null); if (!ns.length) return;
+        const mx = ns.reduce((a, n) => a + n.x, 0) / ns.length, my = ns.reduce((a, n) => a + n.y, 0) / ns.length, d = Math.hypot(mx, my) || 1, far = d + 120;
+        cx.fillStyle = (GROUPS[s.g]?.c || "#8d887e") + "77"; cx.fillText(GROUPS[s.g].label.toUpperCase(), mx / d * far, my / d * far); }); }
     links.forEach((l) => {
       if (!l.source.x && l.source.x !== 0) return;
       const on = near && near.has(l.source.id) && near.has(l.target.id) && (l.source.id === act || l.target.id === act);
-      cx.strokeStyle = l.kind === "rel" ? (on ? "rgba(236,232,224,.9)" : "rgba(107,156,240,.45)") : l.kind === "chat" ? "rgba(236,232,224,.08)" : (on ? "rgba(236,232,224,.6)" : "rgba(236,232,224,.07)");
+      cx.strokeStyle = l.kind === "rel" ? (on ? "rgba(236,232,224,.9)" : "rgba(107,156,240,.22)") : l.kind === "chat" ? "rgba(236,232,224,.08)" : (on ? "rgba(236,232,224,.6)" : "rgba(236,232,224,.07)");
       cx.lineWidth = (l.kind === "rel" ? 1.6 : 1) / Math.sqrt(T.k);
       if (near && !on) cx.globalAlpha = 0.25; cx.beginPath(); cx.moveTo(l.source.x, l.source.y); cx.lineTo(l.target.x, l.target.y); cx.stroke(); cx.globalAlpha = 1;
     });
@@ -273,7 +288,7 @@ const G = (() => {
       cx.textAlign = "center"; cx.textBaseline = "top";
       nodes.forEach((n) => {
         if (n.me || n.x == null) return; const dim = (near && !near.has(n.id)) || (q && !n.name.toLowerCase().includes(q));
-        const big = n.r > 10 || T.k > 1.25 || (near && near.has(n.id)) || (q && !dim);
+        const big = n.rank < 12 || T.k > 1.7 || (near && near.has(n.id)) || (q && !dim);
         if (!big || (dim && near)) return;
         const fs = Math.max(10, 12.5 / Math.sqrt(T.k)); cx.font = `500 ${fs}px Inter`;
         const label = n.name.length > 22 ? n.name.slice(0, 21) + "…" : n.name;
@@ -290,7 +305,7 @@ const G = (() => {
     if (pts.size === 2) { const [a, b] = [...pts.values()]; startPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: T.k, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, T: { ...T } }; drag = null; return; }
     const n = pick(world(e)); drag = n && !n.me ? { n, w: world(e) } : { pan: true, x: e.clientX, y: e.clientY, T: { ...T } };
     if (drag.n && sim) { sim.alphaTarget(0.25).restart(); drag.n.fx = drag.n.x; drag.n.fy = drag.n.y; }
-    cv.classList.add("drag"); $("#hint").style.opacity = 0;
+    cv.classList.add("drag"); $("#hint").style.opacity = 0; touched = true;
   });
   cv.addEventListener("pointermove", (e) => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -311,7 +326,7 @@ const G = (() => {
   };
   cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
   cv.addEventListener("pointerleave", () => { if (hover) { hover = null; draw(); } });
-  cv.addEventListener("wheel", (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, k = Math.max(0.2, Math.min(5, T.k * Math.exp(-e.deltaY * 0.0015))); T = { ...T, k, x: px - (px - T.x) * (k / T.k), y: py - (py - T.y) * (k / T.k) }; draw(); }, { passive: false });
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); touched = true; const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, k = Math.max(0.2, Math.min(5, T.k * Math.exp(-e.deltaY * 0.0015))); T = { ...T, k, x: px - (px - T.x) * (k / T.k), y: py - (py - T.y) * (k / T.k) }; draw(); }, { passive: false });
   addEventListener("resize", () => { resize(); });
   $("#fit").onclick = () => fit(true);
   $("#lblBtn").onclick = (e) => { S.labels = !S.labels; e.currentTarget.classList.toggle("on", S.labels); draw(); };

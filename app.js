@@ -5,7 +5,7 @@ const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true,
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const GROUPS = {
-  partner: { label: "Partner", c: "#ece8e0" }, family: { label: "Family", c: "#6b9cf0" }, "close friend": { label: "Close friends", c: "#5bb48f" },
+  partner: { label: "Partner", c: "#ece8e0" }, family: { label: "Family", c: "#6b9cf0" }, "in-law": { label: "In-laws", c: "#9db8f2" }, "close friend": { label: "Close friends", c: "#5bb48f" },
   friend: { label: "Friends", c: "#7fbfc4" }, work: { label: "Work", c: "#d3b36a" }, church: { label: "Church", c: "#a9b4c6" },
   school: { label: "School", c: "#c4a98a" }, business: { label: "Business", c: "#9fd0b4" }, service: { label: "Services", c: "#6e695f" },
   other: { label: "Other", c: "#8d887e" }, unknown: { label: "Light contact", c: "#55524c" },
@@ -62,13 +62,11 @@ const initials = (n) => n.replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2
 const col = (x) => GROUPS[x.g]?.c || GROUPS.other.c;
 const dots = (n) => `<span class="dots" aria-label="closeness ${n || 0} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= (n || 0) ? "f" : ""}"></i>`).join("")}</span>`;
 const ago = (d) => { if (!d) return "only in group chats"; const t = (Date.now() - new Date(d.replace(" ", "T"))) / 864e5; return t < 1 ? "today" : t < 2 ? "yesterday" : t < 45 ? Math.round(t) + " days ago" : t < 540 ? Math.round(t / 30) + " months ago" : (t / 365).toFixed(1) + " years ago"; };
+const relTarget = (r) => (r.key && S.byKey[r.key]) || (r.key ? null : findByName(r.name));   // KING_COMMFIX: checked links point at a phone number
 function findByName(n) {
   if (!n) return null; const q = n.toLowerCase().replace(/\(.*?\)/g, "").trim(); if (!q) return null;
   let hit = S.people.filter((x) => [x.real_name, x.contact_name, x.phone_label].some((v) => v && v.toLowerCase().replace(/\(.*?\)/g, "").trim() === q));
-  if (hit.length === 1) return hit[0];
-  const first = q.split(/\s+/)[0]; if (first.length < 3) return null;
-  hit = S.people.filter((x) => x.profile && [x.real_name, x.contact_name].some((v) => v && v.toLowerCase().split(/\s+/)[0] === first));
-  return hit.length === 1 ? hit[0] : null;
+  return hit.length === 1 ? hit[0] : null;   // KING_COMMFIX: exact names only, never a shared first name
 }
 
 /* ---------- tabs ---------- */
@@ -85,7 +83,7 @@ $("#q").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCa
 function matches(x) {
   if (S.filter !== "all" && x.g !== S.filter) return false;
   if (!S.q) return true;
-  return [nameOf(x), x.contact_name, x.relation, x.key, ...(x.topics || [])].join(" ").toLowerCase().includes(S.q);
+  return [nameOf(x), x.contact_name, x.relation, x.key, x.josh_note, ...(x.topics || []), ...Object.values(x.sections || {}).flat()].join(" ").toLowerCase().includes(S.q);
 }
 function renderFilters() {
   const counts = {}; S.people.forEach((x) => (counts[x.g] = (counts[x.g] || 0) + 1));
@@ -108,28 +106,33 @@ document.addEventListener("click", (e) => { const c = e.target.closest("[data-k]
 /* ---------- person panel ---------- */
 function openPerson(k) {
   const x = S.byKey[k]; if (!x) return; window.__openedAt = Date.now();
-  const rel = (x.related_to || []).map((r) => { const t = findByName(r.name); return t ? `<button data-k="${esc(t.key)}"><b>${esc(nameOf(t))}</b><span>${esc(r.how)}</span></button>` : `<div><b>${esc(r.name)}</b><span>${esc(r.how)}</span></div>`; }).join("");
+  const rel = (x.related_to || []).map((r) => { const t = relTarget(r); return t ? `<button data-k="${esc(t.key)}"><b>${esc(nameOf(t))}</b><span>${esc(r.how || "")}</span></button>` : r.key ? "" : `<div><b>${esc(clean(r.name))}</b><span>${esc(r.how || "")}</span></div>`; }).join("");
   const grp = S.groups.filter((g) => (g.members || []).includes(k)).slice(0, 8);
   const qs = x.questions_for_josh || [];
+  const sx = x.sections || (x.facts ? { about: x.facts } : {});
+  const list = (a) => `<ul>${a.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  const block = (t, body, cls = "") => body ? `<section class="sec ${cls}"><h3>${t}</h3>${body}</section>` : "";
+  const SEC = [["about", "About them"], ["family", "Their people"], ["work_school", "Work & school"], ["money", "Money"], ["events", "Moments together"], ["plans", "Open plans"]];
+  // KING_COMMFIX layout: who -> numbers -> the facts by section -> connections -> how you talk -> groups -> questions
   $("#panelBody").innerHTML = `
   <div class="ph"><div class="av" style="background:${col(x)}">${esc(initials(nameOf(x)))}</div><div>
-    <h2>${esc(nameOf(x))}</h2><div class="sub">${esc(x.relation || "")}${x.relation ? " · " : ""}${esc(GROUPS[x.g]?.label || "")}</div>
-    <div class="sub">${x.contact_name ? `Saved as "${esc(x.contact_name)}"` : "Not saved in your contacts"} · ${esc(fmtNum(x.key))}</div>${x.change ? `<div class="chg">${esc(x.change)}</div>` : ""}${x.josh_note ? `<div class="sub">Your note: ${esc(x.josh_note)}</div>` : ""}</div></div>
+    <h2>${esc(nameOf(x))}</h2><div class="sub strong">${esc(x.relation || "")}</div>
+    <div class="tags">${GROUPS[x.g] ? `<span class="tag" style="--c:${col(x)}">${esc(GROUPS[x.g].label)}</span>` : ""}${x.closeness ? `<span class="tag">${dots(x.closeness)}</span>` : ""}${x.confidence ? `<span class="tag">${esc(x.confidence)} confidence</span>` : ""}</div>
+    <div class="sub">${x.contact_name ? `Saved as "${esc(x.contact_name)}"` : "Not saved in your contacts"} · ${esc(fmtNum(x.key))}</div>${x.name_note ? `<div class="sub">${esc(x.name_note)}</div>` : ""}</div></div>
+  ${x.josh_note || x.change ? `<div class="notes">${x.josh_note ? `<div><span>Your note</span>${esc(x.josh_note)}</div>` : ""}${x.change ? `<div class="chg"><span>Since the sync</span>${esc(x.change)}</div>` : ""}</div>` : ""}
   <div class="stats"><div><b>${x.msgs.toLocaleString()}</b><span>texts</span></div><div><b>${x.from_me ? Math.round(100 * x.from_me / Math.max(1, x.from_me + x.from_them)) + "%" : "-"}</b><span>from you</span></div><div><b>${esc(ago(x.last).replace(" ago", ""))}</b><span>last talked</span></div></div>
-  ${x.closeness ? `<div class="sec"><h3>Closeness</h3>${dots(x.closeness)} <span class="conf">${esc(x.confidence || "")} confidence</span></div>` : ""}
-  ${x.how_they_know ? `<div class="sec"><h3>How you know them</h3><p>${esc(x.how_they_know)}</p></div>` : ""}
-  ${x.my_read ? `<div class="sec"><h3>My read</h3><p>${esc(x.my_read)}</p></div>` : ""}
-  ${rel ? `<div class="sec"><h3>Connected to</h3><div class="rel-list">${rel}</div></div>` : ""}
-  ${(x.facts || []).length ? `<div class="sec"><h3>What I know</h3><ul>${x.facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>` : ""}
-  ${(x.topics || []).length ? `<div class="sec"><h3>What you talk about</h3><ul>${x.topics.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>` : ""}
-  ${x.josh_style ? `<div class="sec"><h3>How you write to them</h3><p>${esc(x.josh_style)}</p></div>` : ""}
-  ${x.their_style ? `<div class="sec"><h3>How they write</h3><p>${esc(x.their_style)}</p></div>` : ""}
-  ${x.mockup_message ? `<div class="sec"><h3>A text in your voice</h3><div class="bubble-wrap"><div class="bubble">${esc(x.mockup_message)}</div><small>Written by Claude in your style. Never sent.</small></div></div>` : ""}
-  ${grp.length ? `<div class="sec"><h3>Group chats together</h3><div class="mem">${grp.map((g) => `<button data-g="${g.id}">${esc(gName(g))}</button>`).join("")}</div></div>` : ""}
-  <div class="sec"><h3>${qs.length ? "Questions for you" : "Correct me"}</h3>${qs.length ? `<ul class="qs">${qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
-    <div class="qa"><input id="nameFix" placeholder="Their real name" value="${esc(S.answers[k]?.real_name || "")}" style="background:var(--bg2);border:1px solid var(--edge);border-radius:10px;padding:10px 12px">
-    <textarea id="noteFix" placeholder="Anything I got wrong or should know">${esc(S.answers[k]?.note || "")}</textarea>
-    <button class="btn ink" id="saveFix" data-key="${esc(k)}">Save</button></div></div>`;
+  ${block("How you know them", x.how_they_know ? `<p>${esc(x.how_they_know)}</p>` : "")}
+  ${block("My read", x.my_read ? `<p>${esc(x.my_read)}</p>` : "", "read")}
+  ${SEC.map(([k2, t]) => block(t, (sx[k2] || []).length ? list(sx[k2]) : "")).join("")}
+  ${block("Connected to", rel ? `<div class="rel-list">${rel}</div>` : "")}
+  ${block("What you talk about", (x.topics || []).length ? `<div class="mem">${x.topics.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` : "")}
+  ${x.josh_style || x.their_style ? `<section class="sec"><h3>How you two text</h3><div class="duo">${x.josh_style ? `<div><span>You</span><p>${esc(x.josh_style)}</p></div>` : ""}${x.their_style ? `<div><span>Them</span><p>${esc(x.their_style)}</p></div>` : ""}</div></section>` : ""}
+  ${block("A text in your voice", x.mockup_message ? `<div class="bubble-wrap"><div class="bubble">${esc(x.mockup_message)}</div><small>Written by Claude in your style. Never sent.</small></div>` : "")}
+  ${block("Group chats together", grp.length ? `<div class="mem">${grp.map((g) => `<button data-g="${g.id}">${esc(gName(g))}</button>`).join("")}</div>` : "")}
+  <section class="sec"><h3>${qs.length ? "Questions for you" : "Correct me"}</h3>${qs.length ? `<ul class="qs">${qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
+    <div class="qa"><label class="lbl">Name only</label><input id="nameFix" placeholder="e.g. Eevie" value="${esc(S.answers[k]?.real_name || "")}">
+    <label class="lbl">Anything I got wrong or should know</label><textarea id="noteFix" placeholder="e.g. her boyfriend is Jack">${esc(S.answers[k]?.note || "")}</textarea>
+    <button class="btn ink" id="saveFix" data-key="${esc(k)}">Save</button></div></section>`;
   $("#panel").classList.add("on"); $("#panel").setAttribute("aria-hidden", "false"); $("#scrim").classList.add("on"); $("#panel").scrollTop = 0;
   G.focus(k);
 }
@@ -179,15 +182,16 @@ function renderWho() {
     (list.length ? list.map((x) => `<div class="box"><div class="who"><div><b>${esc(x.contact_name || fmtNum(x.key))}</b> <span class="mut">· ${x.msgs.toLocaleString()} texts · ${esc(ago(x.last))}</span>
     ${x.real_name ? `<div class="mut" style="font-size:14px">My guess: ${esc(x.real_name)}${x.relation ? ", " + esc(x.relation) : ""}</div>` : x.relation ? `<div class="mut" style="font-size:14px">My guess: ${esc(x.relation)}</div>` : ""}</div>
     <button class="chip" data-k="${esc(x.key)}">Profile</button>
-    <input class="note" data-who="${esc(x.key)}" placeholder="Who is this? Name + how you know them"></div></div>`).join("") : `<div class="empty">Everyone's named. Nothing to answer right now.</div>`);
+    <div class="whoin"><input class="note" data-whoname="${esc(x.key)}" placeholder="Name only"><input class="note" data-who="${esc(x.key)}" placeholder="How you know them"><button class="btn ink" data-whosave="${esc(x.key)}">Save</button></div></div></div>`).join("") : `<div class="empty">Everyone's named. Nothing to answer right now.</div>`);
 }
-$("#whoBox").addEventListener("change", async (e) => {
-  const i = e.target.closest("[data-who]"); if (!i || !i.value.trim()) return;
-  const v = i.value.trim(), key = i.dataset.who, real_name = v.split(/[,(-]/)[0].trim();
-  const r = await sb.from("comm_answers").upsert({ key, real_name, note: v, updated_at: new Date().toISOString() });
+$("#whoBox").addEventListener("click", async (e) => {   // KING_COMMFIX: the name box is the name; the note never becomes a name
+  const b = e.target.closest("[data-whosave]"); if (!b) return; const key = b.dataset.whosave;
+  const real_name = (document.querySelector(`[data-whoname="${CSS.escape(key)}"]`).value || "").trim() || null, note = (document.querySelector(`[data-who="${CSS.escape(key)}"]`).value || "").trim() || null;
+  if (!real_name && !note) return toast("Type a name or a note first");
+  const r = await sb.from("comm_answers").upsert({ key, real_name, note, updated_at: new Date().toISOString() });
   if (r.error) return toast("Couldn't save: " + r.error.message);
-  S.answers[key] = { key, real_name, note: v }; Object.assign(S.byKey[key], { real_name, answered: true });
-  toast("Saved " + real_name); renderWho(); renderPeople(); G.refreshLabels();
+  S.answers[key] = { key, real_name, note }; Object.assign(S.byKey[key], real_name ? { real_name, answered: true } : { answered: true });
+  toast("Saved" + (real_name ? " " + real_name : "")); renderWho(); renderPeople(); G.refreshLabels();
 });
 
 /* ---------- sources ---------- */
@@ -227,7 +231,7 @@ const G = (() => {
     byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
     links = ppl.map((x) => ({ source: "me", target: x.key, kind: "me", w: x.closeness || 2 }));
     const seen = new Set();
-    ppl.forEach((x) => (x.related_to || []).forEach((r) => { const t = findByName(r.name); if (t && byId[t.key] && t.key !== x.key) { const id = [x.key, t.key].sort().join("|"); if (!seen.has(id)) { seen.add(id); links.push({ source: x.key, target: t.key, kind: "rel", how: r.how }); } } }));
+    ppl.forEach((x) => (x.related_to || []).forEach((r) => { const t = relTarget(r); if (t && byId[t.key] && t.key !== x.key) { const id = [x.key, t.key].sort().join("|"); if (!seen.has(id)) { seen.add(id); links.push({ source: x.key, target: t.key, kind: "rel", how: r.how }); } } }));
     if (S.chatLinks) {
       const pair = {};
       S.groups.forEach((g) => { const m = (g.members || []).filter((k) => byId[k]); if (m.length > 12) return; for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) { const id = [m[i], m[j]].sort().join("|"); pair[id] = (pair[id] || 0) + 1; } });

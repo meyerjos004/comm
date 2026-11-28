@@ -3,11 +3,11 @@
   --bg:#121110;--bg2:#151413;--panel:#1a1917;--panel2:#201f1c;--txt:#ece8e0;--mut:#a7a196;--mut2:#8d887e;
   --line:rgba(236,232,224,.07);--edge:rgba(236,232,224,.11);--sel:rgba(236,232,224,.06);
   --blue:#6b9cf0;--up:#5bb48f;--warn:#d3a85a;--dn:#d36a70;
-  --body:Inter,system-ui,-apple-system,Segoe UI,sans-serif;--serif:Newsreader,Georgia,serif;
+  --body:Figtree,system-ui,-apple-system,Segoe UI,sans-serif;--serif:"Bricolage Grotesque",Figtree,system-ui,sans-serif;
   --r:14px;--ease:cubic-bezier(.2,.8,.2,1);
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:17px/1.55 var(--body);-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,textarea{font:inherit;color:var(--txt)}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -165,3 +165,26 @@ main{flex:1;min-height:0;position:relative}
 
 /* KING_KEEPOLD: what changed after the iCloud sync */
 .chg{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;background:rgba(236,232,224,.08);border:1px solid rgba(236,232,224,.12);color:var(--mut)}
+
+/* KING_COMMFIX (Nov 28): new type (Bricolage Grotesque headings + Figtree body), profile organized into clear blocks */
+h1,h2,h3,.brand,.card h3{letter-spacing:-.01em}
+#panelBody .ph h2{font:600 30px/1.15 var(--serif);margin:0 0 4px}
+#panelBody .sub.strong{color:var(--txt);font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--edge);font-size:13px;color:var(--mut)}
+.tag[style*="--c"]{color:var(--txt)}.tag[style*="--c"]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.notes{display:grid;gap:8px;margin:14px 0 0}
+.notes>div{background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;font-size:15px}
+.notes span,.duo span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut2);margin-bottom:3px}
+#panelBody .sec{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:14px 16px;margin-top:12px}
+#panelBody .sec h3{font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mut2);margin:0 0 8px}
+#panelBody .sec ul{margin:0;padding-left:18px}#panelBody .sec li{margin:4px 0}
+#panelBody .sec.read p{font-size:17px}
+#panelBody .mem{display:flex;flex-wrap:wrap;gap:6px}
+#panelBody .mem span{padding:5px 11px;border-radius:999px;background:var(--sel);font-size:14px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.duo p{margin:0;font-size:15px}
+@media(max-width:560px){.duo{grid-template-columns:1fr}}
+.qa .lbl{font-size:13px;color:var(--mut)}
+.qa input{background:var(--bg2);border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
+.whoin{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;width:100%;margin-top:8px}
+@media(max-width:620px){.whoin{grid-template-columns:1fr}}

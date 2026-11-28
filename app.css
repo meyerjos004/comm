@@ -130,6 +130,8 @@ main{flex:1;min-height:0;position:relative}
 .qa{display:flex;flex-direction:column;gap:8px}
 .qa textarea{background:var(--bg2);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;resize:vertical;min-height:64px}
 .qa .btn{align-self:flex-end;padding:9px 16px}
+.qs{margin:0 0 12px;padding-left:18px;color:var(--mut)}
+.qs li{margin:0 0 6px}
 .conf{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--edge);color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--txt);color:#121110;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.3s var(--ease);z-index:40;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -140,16 +142,17 @@ main{flex:1;min-height:0;position:relative}
   .top{flex-wrap:wrap;padding:12px 14px;gap:10px}
   .brand{font-size:19px}
   .search{width:auto;flex:1}
-  .tabs{order:3;width:100%;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+  .tabs{order:3;flex:0 0 calc(100% + 28px);justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
   .tabs::-webkit-scrollbar{display:none}
   .tabs button{padding:8px 12px;font-size:14px;white-space:nowrap}
-  .legend{max-width:100%;right:14px;left:14px;top:auto;bottom:62px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .legend{max-width:100%;right:14px;left:14px;top:auto;bottom:14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .legend::-webkit-scrollbar{display:none}
   .legend button{white-space:nowrap}
   .gctl{right:14px;top:12px}
+  .brand span{display:none}
   .chip span{display:none}
   .chip{padding:9px}
-  .hint{bottom:14px;font-size:12px;max-width:calc(100% - 28px);white-space:normal;text-align:center}
+  .hint{bottom:58px;font-size:12px;max-width:calc(100% - 28px);white-space:normal;text-align:center}
   .grid{grid-template-columns:1fr;padding:12px 14px 40px}
   .filters{padding:14px 14px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .filters button{white-space:nowrap}
@@ -159,3 +162,6 @@ main{flex:1;min-height:0;position:relative}
   .stats b{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* KING_KEEPOLD: what changed after the iCloud sync */
+.chg{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;background:rgba(236,232,224,.08);border:1px solid rgba(236,232,224,.12);color:var(--mut)}

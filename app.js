@@ -47,7 +47,7 @@ async function load() {
     sb.from("comm_meta").select("k,v"), sb.from("comm_answers").select("key,real_name,note")]);
   if (p.error) throw p.error;
   S.answers = Object.fromEntries((a.data || []).map((x) => [x.key, x]));
-  S.people = p.data.map((r) => ({ key: r.key, ...r.data })).filter((x) => x.msgs > 0);
+  S.people = p.data.map((r) => ({ key: r.key, ...r.data })).filter((x) => x.msgs > 0 && !x.hidden); // KING_COMMHIDE: hidden people stay in the data for Claude, off the map for King
   S.people.forEach((x) => { const an = S.answers[x.key]; if (an?.real_name) { x.real_name = an.real_name; x.answered = true; } x.g = GROUPS[x.group] ? x.group : (x.profile ? "other" : "unknown"); });
   S.people.sort((a, b) => b.msgs - a.msgs);
   S.byKey = Object.fromEntries(S.people.map((x) => [x.key, x]));
@@ -114,7 +114,7 @@ function openPerson(k) {
   $("#panelBody").innerHTML = `
   <div class="ph"><div class="av" style="background:${col(x)}">${esc(initials(nameOf(x)))}</div><div>
     <h2>${esc(nameOf(x))}</h2><div class="sub">${esc(x.relation || "")}${x.relation ? " · " : ""}${esc(GROUPS[x.g]?.label || "")}</div>
-    <div class="sub">${x.contact_name ? `Saved as "${esc(x.contact_name)}"` : "Not saved in your contacts"} · ${esc(fmtNum(x.key))}</div></div></div>
+    <div class="sub">${x.contact_name ? `Saved as "${esc(x.contact_name)}"` : "Not saved in your contacts"} · ${esc(fmtNum(x.key))}</div>${x.change ? `<div class="chg">${esc(x.change)}</div>` : ""}${x.josh_note ? `<div class="sub">Your note: ${esc(x.josh_note)}</div>` : ""}</div></div>
   <div class="stats"><div><b>${x.msgs.toLocaleString()}</b><span>texts</span></div><div><b>${x.from_me ? Math.round(100 * x.from_me / Math.max(1, x.from_me + x.from_them)) + "%" : "-"}</b><span>from you</span></div><div><b>${esc(ago(x.last).replace(" ago", ""))}</b><span>last talked</span></div></div>
   ${x.closeness ? `<div class="sec"><h3>Closeness</h3>${dots(x.closeness)} <span class="conf">${esc(x.confidence || "")} confidence</span></div>` : ""}
   ${x.how_they_know ? `<div class="sec"><h3>How you know them</h3><p>${esc(x.how_they_know)}</p></div>` : ""}
